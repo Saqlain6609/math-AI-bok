@@ -1,6 +1,8 @@
 name: Build Android APK
+
 on:
   push:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -19,16 +21,33 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Prepare project
+      - name: Put main.dart in lib
         run: |
           mkdir -p lib
           if [ -f main.dart ] && [ ! -f lib/main.dart ]; then mv main.dart lib/main.dart; fi
-          if [ ! -d android ]; then flutter create . --platforms=android; fi
+          ls -la lib
+
+      - name: Generate Android project files
+        run: |
+          cp lib/main.dart /tmp/main.dart.bak
+          cp pubspec.yaml /tmp/pubspec.yaml.bak
+          flutter create . --platforms=android --project-name bookmath_ai --org com.bookmath
+          cp /tmp/main.dart.bak lib/main.dart
+          cp /tmp/pubspec.yaml.bak pubspec.yaml
+          rm -rf test
+
+      - name: Allow internet access in release builds
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$M"
+          grep -n 'INTERNET' "$M"
 
       - run: flutter pub get
-      - run: flutter build apk --release
+
+      - name: Build release APK
+        run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: app-release-apk
+          name: bookmath-ai-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
