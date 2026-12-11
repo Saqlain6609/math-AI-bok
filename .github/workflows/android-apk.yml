@@ -1,32 +1,21 @@
 name: Build Android APK
-
 on:
+  workflow_dispatch:
   push:
     branches: [ main, master ]
-  workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-
-      - name: Put main.dart in lib
-        run: |
-          mkdir -p lib
-          if [ -f main.dart ] && [ ! -f lib/main.dart ]; then mv main.dart lib/main.dart; fi
-          ls -la lib
-
       - name: Generate Android project files
         run: |
           cp lib/main.dart /tmp/main.dart.bak
@@ -35,18 +24,14 @@ jobs:
           cp /tmp/main.dart.bak lib/main.dart
           cp /tmp/pubspec.yaml.bak pubspec.yaml
           rm -rf test
-
       - name: Allow internet access in release builds
         run: |
           M=android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$M"
           grep -n 'INTERNET' "$M"
-
       - run: flutter pub get
-
       - name: Build release APK
         run: flutter build apk --release
-
       - uses: actions/upload-artifact@v4
         with:
           name: bookmath-ai-release-apk
